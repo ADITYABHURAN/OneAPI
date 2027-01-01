@@ -178,7 +178,7 @@ export function Landing() {
                                     <span className="text-[#007AFF]">{"await "}</span>
                                     <span className="text-[#FFE135]">{"fetch"}</span>
                                     <span className="text-white">{"(\n"}</span>
-                                    <span className="text-[#34C759]">{'  "https://oneapi.dev/api/v1/chat"'}</span>
+                                    <span className="text-[#34C759]">{'  "http://localhost:4000/api/v1/chat/completions"'}</span>
                                     <span className="text-white">{",\n  { "}</span>
                                     <span className="text-white">{"method: "}</span>
                                     <span className="text-[#34C759]">{'"POST"'}</span>

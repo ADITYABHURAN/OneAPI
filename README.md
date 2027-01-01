@@ -1,124 +1,83 @@
-# OneAPI - Unified AI API Gateway
+# OneAPI
 
-OneAPI is a unified API gateway that lets you access 200+ AI models (GPT-4, Claude, Gemini, Llama, and more) through a single endpoint. One API key, one integration, all models.
+One API for OpenAI, Claude and Gemini models. You send the same request for every model, and OneAPI picks the provider, counts the tokens, charges credits and logs the call.
 
-## Features
+It works with the OpenAI SDK for text chat: change the base URL and the key, keep your code.
 
-- **Unified API** — One endpoint for all AI models. Switch providers without changing code.
-- **200+ Models** — Access OpenAI, Anthropic, Google, Meta models and more.
-- **Usage Analytics** — Track spending, monitor usage, and optimize costs.
-- **Credit System** — Built-in billing with credits and per-key usage tracking.
-- **Developer First** — OpenAI-compatible API. Drop-in replacement — just change the base URL.
-- **Smart Routing** — Automatic failover and routing across providers.
+![tests](https://github.com/ADITYABHURAN/OneAPI/actions/workflows/test.yml/badge.svg)
 
-## Tech Stack
+## Try it without any API keys
 
-| Technology | Purpose |
-|------------|---------|
-| **Bun** | Runtime & package manager |
-| **Elysia.js** | Backend API framework |
-| **React** | Frontend UI |
-| **Prisma** | Database ORM |
-| **PostgreSQL** | Database |
-| **TanStack Query** | Data fetching |
-| **Tailwind CSS** | Styling (Comic book theme) |
-| **Turborepo** | Monorepo management |
-
-## Project Structure
-
-```
-oneapi/
-├── apps/
-│   ├── api-backend/            # AI model routing API (port 4000)
-│   ├── dashboard-frontend/     # React dashboard UI (port 3001)
-│   └── primary-backend/        # Auth, API keys, payments (port 3000)
-└── packages/
-    ├── db/                     # Prisma schema & database
-    ├── ui/                     # Shared UI components
-    ├── eslint-config/          # ESLint configuration
-    └── typescript-config/      # Shared TypeScript configs
-```
-
-## Getting Started
-
-### Prerequisites
-
-- [Bun](https://bun.sh) (v1.3+)
-- [Docker](https://www.docker.com/) (for PostgreSQL)
-
-### 1. Clone & Install
+The `demo/echo` model answers locally, so you can test the whole flow for free. You need [Bun](https://bun.sh) 1.3+ and Docker.
 
 ```bash
-git clone <your-repo-url>
-cd oneapi
+git clone https://github.com/ADITYABHURAN/OneAPI.git
+cd OneAPI
 bun install
+docker run --name oneapi-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=openrouter -p 5432:5432 -d postgres:16
 ```
 
-### 2. Start PostgreSQL with Docker
-
-```bash
-docker run --name oneapi-db -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=openrouter -p 5432:5432 -d postgres:16
-```
-
-### 3. Configure Environment
-
-Create `.env` files in the root and `packages/db/`:
+Create `.env` in the root, `packages/db`, `apps/api-backend` and `apps/primary-backend`:
 
 ```env
 DATABASE_URL="postgresql://postgres:postgres@localhost:5432/openrouter"
-JWT_SECRET="your-secret-key-here"
+JWT_SECRET="any-long-random-text"
 ```
 
-### 4. Setup Database
+Then set up the database and start everything:
 
 ```bash
-cd packages/db
-bunx prisma generate
-bunx prisma db push
+cd packages/db && bunx prisma generate && bunx prisma migrate deploy && bun run seed
+cd ../.. && bun run dev
 ```
 
-### 5. Run Development Servers
+Open http://localhost:3001, sign up, create an API key and call the gateway:
 
-```bash
-# From root directory
-bun run dev
-```
+```ts
+import OpenAI from "openai";
 
-This starts all three apps:
+const client = new OpenAI({ baseURL: "http://localhost:4000/api/v1", apiKey: "sk-or-v1-..." });
 
-| App | URL | Description |
-|-----|-----|-------------|
-| Dashboard | http://localhost:3001 | Frontend UI |
-| Primary API | http://localhost:3000 | Auth, keys, payments |
-| AI API | http://localhost:4000 | Model routing endpoint |
-
-## API Usage
-
-```typescript
-const response = await fetch("https://oneapi.dev/api/v1/chat", {
-  method: "POST",
-  headers: {
-    "Authorization": "Bearer YOUR_API_KEY",
-    "Content-Type": "application/json"
-  },
-  body: JSON.stringify({
-    model: "anthropic/claude-sonnet-4-5",
-    messages: [{ role: "user", content: "Hello!" }]
-  })
+const reply = await client.chat.completions.create({
+  model: "demo/echo", // or "anthropic/claude-sonnet-5-6"
+  messages: [{ role: "user", content: "Hello!" }],
 });
 ```
 
-## Database Schema
+For real models, add `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `GOOGLE_API_KEY` to `apps/api-backend/.env`.
 
-| Table | Purpose |
-|-------|---------|
-| `User` | Accounts with email, password, credits balance |
-| `ApiKey` | User API keys with usage tracking |
-| `Model` | Available AI models |
-| `Provider` | AI providers (OpenAI, Anthropic, Google) |
-| `ModelProviderMapping` | Links models to providers with pricing |
-| `Conversation` | Request logs with token counts |
-| `OnrampTransaction` | Credit purchase history |
+## How a request works
+
+1. Check the API key and the credit balance.
+2. Find every provider that serves the model and try them in random order.
+3. If one fails, try the next. Failed calls cost nothing.
+4. Charge credits, rounded up, and save the prompt, the answer and the token counts, all in one transaction.
+
+| App | Port | Job |
+|---|---|---|
+| `apps/dashboard-frontend` | 3001 | React dashboard for keys and credits |
+| `apps/primary-backend` | 3000 | Sign-up, API keys, credits |
+| `apps/api-backend` | 4000 | The gateway |
+| `packages/db` | | Prisma schema, migrations and seed data |
+
+Built with Bun, Elysia, React, Prisma, PostgreSQL and Turborepo.
+
+## Tests
+
+They run against a real PostgreSQL database and never call a paid provider. They clear the database first, so use a spare one.
+
+```bash
+cd apps/api-backend && bun test
+```
+
+They cover charging, logging, switching providers after a failure, the OpenAI SDK, and bad keys, models and requests.
+
+## Limits
+
+- Text chat only. No streaming, images or tool calls.
+- "Add credits" is a demo button. No payment is taken.
+- The seeded prices are examples, not the providers' real prices.
+- Requests sent at the same moment can spend slightly more than the balance.
 
 ## License
 

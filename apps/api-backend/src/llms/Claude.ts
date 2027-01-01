@@ -1,7 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { Messages } from "../types";
 import { BaseLlm, LlmResponse } from "./Base";
-import { TextBlock } from "@anthropic-ai/sdk/resources";
 
 let client: Anthropic;
 function getClient() {
@@ -16,23 +15,16 @@ export class Claude extends BaseLlm {
         
         const response = await getClient().messages.create({
             max_tokens: 2048,
-            messages: messages.map(message => ({
-                role: message.role,
-                content: message.content
-            })),
+            // Claude takes the system prompt as its own field, not as a message
+            system: messages.filter(message => message.role === "system").map(message => message.content).join("\n\n") || undefined,
+            messages: messages.flatMap(({ role, content }) => role === "system" ? [] : [{ role, content }]),
             model: model
         });
 
         return {
             outputTokensConsumed: response.usage.output_tokens,
             inputTokensConsumed: response.usage.input_tokens,
-            completions: {
-                choices: response.content.map(content => ({
-                    message: {
-                        content: (content as TextBlock).text
-                    }
-                }))
-            }
+            content: response.content.map(block => block.type === "text" ? block.text : "").join("")
         }
   
     }
