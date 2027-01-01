@@ -14,13 +14,13 @@ The `demo/echo` model answers locally, so you can test the whole flow for free. 
 git clone https://github.com/ADITYABHURAN/OneAPI.git
 cd OneAPI
 bun install
-docker run --name oneapi-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=openrouter -p 5432:5432 -d postgres:16
+docker run --name oneapi-db -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=openrouter -p 127.0.0.1:5432:5432 -d postgres:16
 ```
 
 Create `.env` in the root, `packages/db`, `apps/api-backend` and `apps/primary-backend`:
 
 ```env
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/openrouter"
+DATABASE_URL="postgresql://postgres@localhost:5432/openrouter"
 JWT_SECRET="any-long-random-text"
 ```
 
