@@ -1,13 +1,7 @@
 import { Messages } from "../types";
 
 export type LlmResponse = {
-    completions: {
-        choices: {
-            message: {
-                content: string
-            }   
-        }[]
-    },
+    content: string,
     inputTokensConsumed: number,
     outputTokensConsumed: number
 }

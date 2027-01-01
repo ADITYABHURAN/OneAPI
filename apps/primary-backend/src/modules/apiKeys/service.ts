@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { prisma } from "db"
 
 const API_KEY_LENGTH = 20;
@@ -8,7 +9,7 @@ export abstract class ApiKeyService {
     static createRandomApiKey() {
         let suffixKey = "";
         for (let i = 0; i < API_KEY_LENGTH; i++) {
-            suffixKey += ALPHABET_SET[Math.floor(Math.random() * ALPHABET_SET.length)]
+            suffixKey += ALPHABET_SET[randomInt(ALPHABET_SET.length)]
         }
         return `sk-or-v1-${suffixKey}`
     }
